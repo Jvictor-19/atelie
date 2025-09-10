@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Comandas - Corte & Reforme Ateliê</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        
+        .receipt-container {
+            font-family: 'Courier New', Courier, monospace;
+            color: #000;
+            background-color: white;
+        }
+        
+        /* Estilos para a impressão */
+        @media print {
+            @page {
+                size: 80mm auto; /* Define o tamanho do papel para a impressora térmica */
+                margin: 3mm;      /* Adiciona uma pequena margem para evitar cortes */
+            }
+
+            body {
+                margin: 0;
+            }
+
+            /* Esconde toda a interface, exceto a área de impressão */
+            body > *:not(#receipt-print-area) {
+                display: none !important;
+            }
+
+            #receipt-print-area {
+                display: block !important;
+            }
+            
+            /* Por padrão, esconde ambas as vias durante a impressão */
+            .printable-receipt {
+                display: none !important;
+            }
+
+            /* Mostra apenas a via que está sendo impressa */
+            body.printing-cliente #receipt-cliente,
+            body.printing-comercio #receipt-comercio {
+                display: block !important;
+            }
+        }
+
+        /* Estilos do recibo em si */
+        .printable-receipt {
+            padding: 5px;
+            box-sizing: border-box;
+        }
+        .printable-receipt .receipt-header, .printable-receipt .receipt-body, .printable-receipt .receipt-footer {
+            width: 100%;
+            font-size: 12px;
+        }
+        .printable-receipt .via-title {
+            font-size: 14px;
+            font-weight: bold;
+            text-align: center;
+            margin: 10px 0;
+            padding: 5px 0;
+        }
+        .printable-receipt h1 {
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+            margin: 5px 0;
+        }
+        .printable-receipt p {
+            text-align: center;
+            margin: 2px 0;
+            font-size: 11px;
+        }
+        .printable-receipt table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        .printable-receipt th, .printable-receipt td {
+            font-size: 11px;
+            text-align: left;
+            padding: 2px 0;
+            vertical-align: top;
+        }
+        .printable-receipt .item-col { width: 50%; }
+        .printable-receipt .qty-col { width: 15%; text-align: center; }
+        .printable-receipt .price-col { width: 35%; text-align: right; }
+        .printable-receipt .totals-table {
+            width: 100%;
+            margin-top: 10px;
+        }
+        .printable-receipt .totals-table td {
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .printable-receipt .receipt-footer {
+            margin-top: 15px;
+            text-align: center;
+            padding-top: 10px;
+        }
+        .dashed-separator {
+            border-top: 1px dashed #000;
+            margin: 8px 0;
+        }
+        #receipt-print-area {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-5xl bg-white rounded-2xl shadow-lg p-8">
+        <!-- Cabeçalho -->
+        <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b pb-6 mb-6">
+            <div class="flex items-center">
+                <div id="main-logo" class="h-20 w-20 rounded-full bg-gray-200"></div>
+                <div class="ml-4">
+                    <h1 class="text-2xl font-bold text-gray-800">Corte & Reforme - Ateliê</h1>
+                    <p class="text-gray-500 text-sm">Telefone: (79) 99651-3552</p>
+                    <p class="text-gray-500 text-sm">Avenida Josino José de Almeida, 115</p>
+                    <p class="text-gray-500 text-sm">Bairro Farolândia, CEP 49030-250, Aracaju - SE</p>
+                    <p class="text-gray-500 text-sm">@corte.reformeatelie</p>
+                </div>
+            </div>
+            <div class="text-left sm:text-right mt-4 sm:mt-0">
+                <h2 class="text-xl font-semibold text-gray-700">Comanda de Serviço</h2>
+                <p class="text-gray-500">Data Emissão: <span id="current-date"></span> <span id="current-time"></span></p>
+            </div>
+        </header>
+
+        <main>
+            <!-- Informações do Cliente -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+                <div>
+                    <label for="client-name" class="block text-sm font-medium text-gray-700 mb-1">Nome do Cliente</label>
+                    <input type="text" id="client-name" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500" placeholder="Digite o nome do cliente">
+                </div>
+                <div>
+                    <label for="client-contact" class="block text-sm font-medium text-gray-700 mb-1">Contato (WhatsApp)</label>
+                    <input type="text" id="client-contact" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500" placeholder="(99) 99999-9999">
+                </div>
+                 <div>
+                    <label for="delivery-date" class="block text-sm font-medium text-gray-700 mb-1">Data Prevista p/ Entrega</label>
+                    <input type="date" id="delivery-date" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500">
+                </div>
+            </section>
+
+            <!-- Itens da Comanda -->
+            <section class="mb-6">
+                <h3 class="text-lg font-semibold text-gray-800 mb-3">Itens do Pedido</h3>
+                <div class="space-y-3" id="items-container">
+                    <!-- Itens serão adicionados dinamicamente via JS -->
+                </div>
+                <button id="add-item-btn" class="mt-4 bg-pink-100 text-pink-700 font-semibold py-2 px-4 rounded-lg hover:bg-pink-200 transition-colors">+ Adicionar Item</button>
+            </section>
+
+            <!-- Resumo e Pagamento -->
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 border-t">
+                <!-- Situação do Pagamento -->
+                <div class="bg-gray-50 p-6 rounded-xl flex flex-col">
+                    <h4 class="text-md font-semibold text-gray-800 mb-4">Situação do Pagamento</h4>
+                    <div class="space-y-3" id="payment-options">
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-status" value="unpaid" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500" checked>
+                            <span class="ml-3 text-sm font-medium text-gray-700">Não Pago</span>
+                        </label>
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-status" value="half_paid" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700">Sinal 50%</span>
+                        </label>
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-status" value="full_paid" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700">Pago Integral</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Forma de Pagamento -->
+                <div class="bg-gray-50 p-6 rounded-xl flex flex-col">
+                    <h4 class="text-md font-semibold text-gray-800 mb-4">Forma de Pagamento</h4>
+                    <div class="space-y-3" id="payment-method">
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-type" value="Pix" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500" checked>
+                            <span class="ml-3 text-sm font-medium text-gray-700">Pix</span>
+                        </label>
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-type" value="Dinheiro" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700">Dinheiro</span>
+                        </label>
+                        <label class="flex items-center p-3 bg-white rounded-lg shadow-sm border border-gray-200 cursor-pointer">
+                            <input type="radio" name="payment-type" value="Cartão" class="h-4 w-4 text-pink-600 border-gray-300 focus:ring-pink-500">
+                            <span class="ml-3 text-sm font-medium text-gray-700">Cartão</span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Totais -->
+                <div class="space-y-4 md:col-span-1 bg-gray-50 p-6 rounded-xl flex flex-col justify-between">
+                     <div class="flex justify-between items-center text-lg">
+                        <span class="text-gray-600">Subtotal</span>
+                        <span id="subtotal" class="font-semibold text-gray-800">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-lg">
+                        <span class="text-gray-600">Sinal Pago</span>
+                        <span id="paid-amount" class="font-semibold text-green-600">R$ 0,00</span>
+                    </div>
+                    <div class="flex justify-between items-center text-2xl font-bold bg-pink-50 p-3 rounded-lg">
+                        <span class="text-pink-800">Valor Restante</span>
+                        <span id="remaining-amount" class="text-pink-800">R$ 0,00</span>
+                    </div>
+                     <div class="flex justify-between items-center text-xl font-bold pt-2">
+                        <span class="text-gray-900">TOTAL</span>
+                        <span id="total" class="text-gray-900">R$ 0,00</span>
+                    </div>
+                </div>
+            </section>
+            
+            <!-- Observações -->
+            <section class="mt-8">
+                <label for="observations" class="block text-lg font-semibold text-gray-800 mb-3">Observações (para a via do comércio)</label>
+                <textarea id="observations" rows="3" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-pink-500 focus:border-pink-500" placeholder="Digite aqui alguma observação interna..."></textarea>
+            </section>
+        </main>
+
+        <!-- Ações -->
+        <footer class="flex justify-end gap-4 mt-10 pt-6 border-t">
+            <button id="reset-btn" class="bg-gray-200 text-gray-700 font-bold py-3 px-6 rounded-lg hover:bg-gray-300 transition-colors">Nova Comanda</button>
+            <button id="print-btn" class="bg-pink-600 text-white font-bold py-3 px-8 rounded-lg hover:bg-pink-700 transition-colors shadow-lg">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 inline-block -ml-1 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                    <path fill-rule="evenodd" d="M5 4v3H4a2 2 0 00-2 2v6a2 2 0 002 2h12a2 2 0 002-2V9a2 2 0 00-2-2h-1V4a2 2 0 00-2-2H7a2 2 0 00-2 2zm8 0H7v3h6V4zm-2 5H7v1h4v-1zm0 2H7v1h4v-1zm0 2H7v1h4v-1z" clip-rule="evenodd" />
+                </svg>
+                Imprimir
+            </button>
+        </footer>
+    </div>
+
+    <!-- Modal de Confirmação para Resetar -->
+    <div id="confirmation-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-2xl shadow-xl p-8 max-w-sm w-full">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Atenção!</h3>
+            <p class="text-gray-600 mb-6">Tem certeza que deseja limpar a comanda atual? Todos os dados serão perdidos.</p>
+            <div class="flex justify-end gap-4">
+                <button id="cancel-reset-btn" class="bg-gray-200 text-gray-700 font-bold py-2 px-5 rounded-lg hover:bg-gray-300 transition-colors">Cancelar</button>
+                <button id="confirm-reset-btn" class="bg-red-500 text-white font-bold py-2 px-5 rounded-lg hover:bg-red-600 transition-colors">Sim, Limpar</button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Modal de Confirmação para Impressão -->
+    <div id="print-confirmation-modal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 hidden z-50">
+        <div class="bg-white rounded-2xl shadow-xl p-8 max-w-sm w-full text-center">
+            <h3 class="text-xl font-bold text-gray-800 mb-4">Impressão</h3>
+            <p class="text-gray-600 mb-6">Deseja imprimir a via do comércio?</p>
+            <div class="flex justify-center gap-4">
+                <button id="cancel-print-btn" class="bg-gray-200 text-gray-700 font-bold py-2 px-5 rounded-lg hover:bg-gray-300 transition-colors">Não</button>
+                <button id="confirm-print-btn" class="bg-pink-600 text-white font-bold py-2 px-5 rounded-lg hover:bg-pink-700 transition-colors">Sim, Imprimir</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Div oculta para gerar a Impressão -->
+    <div id="receipt-print-area" class="receipt-container">
+        <div id="receipt-cliente" class="printable-receipt"></div>
+        <div id="receipt-comercio" class="printable-receipt"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // --- SELEÇÃO DE ELEMENTOS DO DOM ---
+            const elements = {
+                itemsContainer: document.getElementById('items-container'),
+                addItemBtn: document.getElementById('add-item-btn'),
+                paymentOptions: document.getElementById('payment-options'),
+                subtotal: document.getElementById('subtotal'),
+                total: document.getElementById('total'),
+                paidAmount: document.getElementById('paid-amount'),
+                remainingAmount: document.getElementById('remaining-amount'),
+                clientName: document.getElementById('client-name'),
+                clientContact: document.getElementById('client-contact'),
+                deliveryDate: document.getElementById('delivery-date'),
+                observations: document.getElementById('observations'),
+                currentDate: document.getElementById('current-date'),
+                currentTime: document.getElementById('current-time'),
+                printBtn: document.getElementById('print-btn'),
+                resetBtn: document.getElementById('reset-btn'),
+                confirmationModal: document.getElementById('confirmation-modal'),
+                cancelResetBtn: document.getElementById('cancel-reset-btn'),
+                confirmResetBtn: document.getElementById('confirm-reset-btn'),
+                printConfirmationModal: document.getElementById('print-confirmation-modal'),
+                cancelPrintBtn: document.getElementById('cancel-print-btn'),
+                confirmPrintBtn: document.getElementById('confirm-print-btn'),
+                receiptCliente: document.getElementById('receipt-cliente'),
+                receiptComercio: document.getElementById('receipt-comercio'),
+            };
+
+            for (const key in elements) {
+                if (!elements[key]) {
+                    console.error(`Erro crítico: Elemento do DOM não encontrado: ${key}`);
+                    return;
+                }
+            }
+
+            // --- FUNÇÕES AUXILIARES ---
+            const formatCurrency = (value) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+            // --- ATUALIZAÇÃO E CÁLCULOS ---
+            function updateTotals() {
+                const itemRows = elements.itemsContainer.querySelectorAll('.item-row');
+                let subtotal = 0;
+
+                itemRows.forEach(row => {
+                    const quantity = parseInt(row.querySelector('.item-quantity').value) || 0;
+                    const price = parseFloat(row.querySelector('.item-price').value) || 0;
+                    const itemTotal = quantity * price;
+                    
+                    row.querySelector('.item-total').textContent = formatCurrency(itemTotal);
+                    subtotal += itemTotal;
+                });
+
+                const paymentStatus = elements.paymentOptions.querySelector('input[name="payment-status"]:checked').value;
+                let paidAmount = 0;
+
+                if (paymentStatus === 'half_paid') paidAmount = subtotal / 2;
+                else if (paymentStatus === 'full_paid') paidAmount = subtotal;
+
+                const remainingAmount = subtotal - paidAmount;
+
+                elements.subtotal.textContent = formatCurrency(subtotal);
+                elements.total.textContent = formatCurrency(subtotal);
+                elements.paidAmount.textContent = formatCurrency(paidAmount);
+                elements.remainingAmount.textContent = formatCurrency(remainingAmount);
+            }
+
+            // --- MANIPULAÇÃO DE ITENS ---
+            function updateRemoveButtonsState() {
+                const itemRows = elements.itemsContainer.querySelectorAll('.item-row');
+                itemRows.forEach(row => {
+                    const removeButton = row.querySelector('.remove-item-btn');
+                    if (removeButton) {
+                        removeButton.style.visibility = itemRows.length > 1 ? 'visible' : 'hidden';
+                    }
+                });
+            }
+
+            function addItem() {
+                const newItemRow = document.createElement('div');
+                newItemRow.className = 'item-row flex items-center gap-3 p-3 bg-gray-50 rounded-lg';
+                newItemRow.innerHTML = `
+                    <div class="flex-grow">
+                        <label class="text-xs text-gray-500">Peça / Serviço</label>
+                        <input type="text" class="item-description w-full border-gray-300 rounded-md shadow-sm text-sm" placeholder="Ex: Bainha de calça jeans">
+                    </div>
+                    <div class="w-20">
+                        <label class="text-xs text-gray-500">Qtd.</label>
+                        <input type="number" value="1" min="1" class="item-quantity w-full border-gray-300 rounded-md shadow-sm text-sm text-center">
+                    </div>
+                    <div class="w-28">
+                        <label class="text-xs text-gray-500">Valor Unit. (R$)</label>
+                        <input type="number" step="0.01" min="0" class="item-price w-full border-gray-300 rounded-md shadow-sm text-sm" placeholder="0.00">
+                    </div>
+                    <div class="w-28 text-right">
+                        <label class="text-xs text-gray-500">Total (R$)</label>
+                        <p class="item-total font-semibold text-gray-700 text-sm pt-2">R$ 0,00</p>
+                    </div>
+                    <div class="pt-4">
+                        <button class="remove-item-btn text-red-500 hover:text-red-700 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" /></svg>
+                        </button>
+                    </div>`;
+                elements.itemsContainer.appendChild(newItemRow);
+                updateRemoveButtonsState();
+                updateTotals();
+            }
+            
+            // --- MODAIS ---
+            function showResetConfirmation() { elements.confirmationModal.classList.remove('hidden'); }
+            function cancelReset() { elements.confirmationModal.classList.add('hidden'); }
+            function confirmReset() {
+                resetForm();
+                cancelReset();
+            }
+
+            function resetForm() {
+                elements.clientName.value = '';
+                elements.clientContact.value = '';
+                elements.itemsContainer.innerHTML = '';
+                elements.observations.value = '';
+                elements.paymentOptions.querySelector('input[value="unpaid"]').checked = true;
+                document.querySelector('#payment-method input[value="Pix"]').checked = true;
+                setInitialDate();
+                addItem();
+            }
+
+            // --- IMPRESSÃO ---
+            function startPrintProcess() {
+                const clientNameValue = elements.clientName.value || 'Consumidor Final';
+                const deliveryDateValue = elements.deliveryDate.value;
+                const observationsValue = elements.observations.value;
+                const now = new Date();
+                const fullDateTime = now.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+                const paymentStatusEl = elements.paymentOptions.querySelector('input:checked');
+                const paymentTypeEl = document.querySelector('#payment-method input:checked');
+                const paymentStatusText = paymentStatusEl.parentElement.querySelector('span').textContent.trim();
+                const paymentTypeText = paymentTypeEl.value;
+                const situationText = `${paymentStatusText} (${paymentTypeText})`;
+
+                const receiptHeader = buildReceiptHeaderHTML(clientNameValue, deliveryDateValue, fullDateTime);
+                const receiptItems = buildReceiptItemsHTML();
+                const receiptTotals = buildReceiptTotalsHTML(situationText);
+                const clienteFooter = buildClienteFooterHTML();
+                const comercioFooter = buildComercioFooterHTML(observationsValue);
+
+                elements.receiptCliente.innerHTML = `<h2 class="via-title">-- VIA DO CLIENTE --</h2>${receiptHeader}${receiptItems}${receiptTotals}${clienteFooter}`;
+                elements.receiptComercio.innerHTML = `<h2 class="via-title">-- VIA DO COMÉRCIO --</h2>${receiptHeader}${receiptItems}${receiptTotals}${comercioFooter}`;
+
+                document.body.classList.add('printing-cliente');
+                window.print();
+            }
+            
+            window.onafterprint = () => {
+                if (document.body.classList.contains('printing-cliente')) {
+                    document.body.classList.remove('printing-cliente');
+                    setTimeout(() => {
+                        elements.printConfirmationModal.classList.remove('hidden');
+                    }, 100);
+                } else if (document.body.classList.contains('printing-comercio')) {
+                    document.body.classList.remove('printing-comercio');
+                }
+            };
+
+            function handleConfirmPrint() {
+                elements.printConfirmationModal.classList.add('hidden');
+                document.body.classList.add('printing-comercio');
+                window.print();
+            }
+
+            function handleCancelPrint() {
+                elements.printConfirmationModal.classList.add('hidden');
+            }
+
+            function buildReceiptHeaderHTML(clientName, deliveryDate, fullDateTime) {
+                 return `
+                    <div class="receipt-header">
+                        <h1>Corte & Reforme - Ateliê</h1>
+                        <p>Telefone: (79) 99651-3552</p>
+                        <p>@corte.reformeatelie</p>
+                        <p>Av. Josino José de Almeida, 115</p>
+                        <p>B. Farolândia, Aracaju/SE</p>
+                        <div class="dashed-separator"></div>
+                        <p style="text-align: left; margin-left: 2px;"><strong>Cliente:</strong> ${clientName}</p>
+                        <p style="text-align: left; margin-left: 2px;"><strong>Data Emissão:</strong> ${fullDateTime}</p>
+                        ${deliveryDate ? `<p style="text-align: left; margin-left: 2px;"><strong>Data Entrega:</strong> ${new Date(deliveryDate).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</p>` : ''}
+                    </div>`;
+            }
+
+            function buildReceiptItemsHTML() {
+                let itemsHTML = `
+                    <div class="receipt-body">
+                        <div class="dashed-separator"></div>
+                        <table>
+                            <thead><tr><th class="item-col">Item</th><th class="qty-col">Qtd</th><th class="price-col">Total</th></tr></thead>
+                            <tbody>`;
+                elements.itemsContainer.querySelectorAll('.item-row').forEach(row => {
+                    const desc = row.querySelector('.item-description').value || '-';
+                    const qty = row.querySelector('.item-quantity').value || '0';
+                    const total = row.querySelector('.item-total').textContent;
+                    itemsHTML += `<tr><td>${desc}</td><td style="text-align:center;">${qty}</td><td style="text-align:right;">${total}</td></tr>`;
+                });
+                itemsHTML += `</tbody></table><div class="dashed-separator"></div></div>`;
+                return itemsHTML;
+            }
+
+            function buildReceiptTotalsHTML(situationText) {
+                return `
+                    <div class="receipt-footer">
+                        <table class="totals-table">
+                            <tr><td style="text-align: left;">Total:</td><td style="text-align: right;">${elements.total.textContent}</td></tr>
+                            <tr><td style="text-align: left;">Sinal Pago:</td><td style="text-align: right;">${elements.paidAmount.textContent}</td></tr>
+                            <tr><td style="text-align: left;">Restante:</td><td style="text-align: right;">${elements.remainingAmount.textContent}</td></tr>
+                            <tr><td style="text-align: left;">Situação:</td><td style="text-align: right;">${situationText}</td></tr>
+                        </table>
+                        <div class="dashed-separator"></div>
+                    </div>`;
+            }
+
+            function buildClienteFooterHTML() {
+                return `
+                    <div class="receipt-footer">
+                        <p>Obrigado pela preferência!</p>
+                        <p>Peças não retiradas em 90 dias serão doadas.</p>
+                        <p style="font-weight: bold;">Atenção: A retirada do pedido só será feita mediante a apresentação desta comanda.</p>
+                        <div class="dashed-separator"></div>
+                    </div>`;
+            }
+
+            function buildComercioFooterHTML(observationsText) {
+                const observationsHTML = `
+                    <div style="text-align: left; margin-left: 2px; font-size: 11px;">
+                        <strong>Observações:</strong>
+                        <p style="text-align: left; white-space: pre-wrap;">${observationsText || 'Nenhuma.'}</p>
+                    </div>`;
+                
+                return `
+                    <div class="receipt-footer">
+                        ${observationsHTML}
+                        <div class="dashed-separator"></div>
+                    </div>`;
+            }
+
+            // --- INICIALIZAÇÃO E EVENT LISTENERS ---
+            function setInitialDate() {
+                const now = new Date();
+                elements.currentDate.textContent = now.toLocaleDateString('pt-BR');
+                elements.currentTime.textContent = now.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                
+                const year = now.getFullYear();
+                const month = (now.getMonth() + 1).toString().padStart(2, '0');
+                const day = now.getDate().toString().padStart(2, '0');
+                elements.deliveryDate.value = `${year}-${month}-${day}`;
+            }
+            
+            elements.clientContact.addEventListener('input', (e) => {
+                let value = e.target.value.replace(/\D/g, '');
+                value = value.substring(0, 11);
+                
+                let formattedValue = '';
+                if (value.length > 0) {
+                    formattedValue = '(' + value.substring(0, 2);
+                }
+                if (value.length > 2) {
+                    formattedValue += ') ' + value.substring(2, 7);
+                }
+                if (value.length > 7) {
+                    formattedValue += '-' + value.substring(7, 11);
+                }
+                
+                e.target.value = formattedValue;
+            });
+
+            elements.itemsContainer.addEventListener('input', (e) => {
+                if (e.target.classList.contains('item-quantity') || e.target.classList.contains('item-price')) {
+                    updateTotals();
+                }
+            });
+
+            elements.itemsContainer.addEventListener('click', (e) => {
+                if (e.target.closest('.remove-item-btn')) {
+                    if (elements.itemsContainer.querySelectorAll('.item-row').length > 1) {
+                        e.target.closest('.item-row').remove();
+                        updateRemoveButtonsState();
+                        updateTotals();
+                    }
+                }
+            });
+
+            elements.addItemBtn.addEventListener('click', addItem);
+            elements.paymentOptions.addEventListener('change', updateTotals);
+            elements.printBtn.addEventListener('click', startPrintProcess);
+            elements.resetBtn.addEventListener('click', showResetConfirmation);
+            elements.cancelResetBtn.addEventListener('click', cancelReset);
+            elements.confirmResetBtn.addEventListener('click', confirmReset);
+            elements.confirmPrintBtn.addEventListener('click', handleConfirmPrint);
+            elements.cancelPrintBtn.addEventListener('click', handleCancelPrint);
+
+            // --- EXECUÇÃO INICIAL ---
+            function initialize() {
+                setInitialDate();
+                addItem();
+            }
+            
+            initialize();
+        });
+    </script>
+</body>
+</html>
+

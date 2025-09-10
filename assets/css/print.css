@@ -1,0 +1,29 @@
+/* Esconde elementos que não fazem sentido na impressão */
+.no-print {
+  display: none !important;
+}
+
+/* Fundo branco e sem sombras */
+body {
+  background: white !important;
+}
+
+div {
+  box-shadow: none !important;
+  border: none !important;
+}
+
+/* Ajusta fontes para economia de espaço */
+h1, h2, h3 {
+  font-size: 14pt !important;
+}
+
+p, span, input, label {
+  font-size: 11pt !important;
+}
+
+/* Remove cores chamativas para impressão monocromática */
+.text-pink-600,
+.text-green-600 {
+  color: black !important;
+}

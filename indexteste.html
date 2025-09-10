@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema de Comandas</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/print.css" media="print" />
+  <!-- Tailwind via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen">
+  <div class="bg-white shadow-lg rounded-2xl w-full max-w-4xl p-6">
+    <header class="border-b pb-4 mb-4 flex justify-between">
+      <div>
+        <h1 class="text-xl font-bold">Corte & Reforme - Ateliê</h1>
+        <p class="text-sm text-gray-600">
+          Telefone: (79) 99651-3552<br />
+          Avenida Josino José de Almeida, 115<br />
+          Bairro Farolândia, CEP 49030-250, Aracaju - SE<br />
+          icor@corte.reformeatelie<br />
+          Instagram
+        </p>
+      </div>
+      <div class="text-right">
+        <h2 class="text-lg font-semibold">Comanda de Serviço</h2>
+        <p class="text-sm text-gray-600">Data Emissão: <span id="dataEmissao"></span></p>
+      </div>
+    </header>
+
+    <!-- Dados do cliente -->
+    <div class="grid grid-cols-3 gap-4 mb-4">
+      <input type="text" placeholder="Digite o nome do cliente"
+        class="input-style" id="clienteNome" />
+      <input type="text" placeholder="(99) 99999-9999"
+        class="input-style" id="clienteContato" />
+      <input type="date" class="input-style" id="dataEntrega" />
+    </div>
+
+    <!-- Itens do pedido -->
+    <section class="mb-4">
+      <h3 class="font-semibold mb-2">Itens do Pedido</h3>
+      <div class="flex gap-2 mb-2">
+        <input type="text" placeholder="Ex: Bainha de calça jeans"
+          class="input-style flex-1" id="produtoNome" />
+        <input type="number" value="1" min="1"
+          class="input-style w-20" id="produtoQtd" />
+        <input type="number" step="0.01" min="0"
+          class="input-style w-32" id="produtoValor" />
+        <span class="flex items-center text-gray-700 font-medium">R$ <span id="produtoTotal">0,00</span></span>
+      </div>
+      <button id="addItemBtn" class="btn-primary">+ Adicionar Item</button>
+    </section>
+
+    <!-- Pagamento -->
+    <section class="grid grid-cols-2 gap-4 mb-4">
+      <div>
+        <h3 class="font-semibold mb-2">Situação do Pagamento</h3>
+        <label class="radio-style"><input type="radio" name="situacao" value="nao" checked /> Não Pago</label>
+        <label class="radio-style"><input type="radio" name="situacao" value="sinal" /> Sinal 50%</label>
+        <label class="radio-style"><input type="radio" name="situacao" value="integral" /> Pago Integral</label>
+      </div>
+      <div>
+        <h3 class="font-semibold mb-2">Forma de Pagamento</h3>
+        <label class="radio-style"><input type="radio" name="forma" value="pix" checked /> Pix</label>
+        <label class="radio-style"><input type="radio" name="forma" value="dinheiro" /> Dinheiro</label>
+        <label class="radio-style"><input type="radio" name="forma" value="cartao" /> Cartão</label>
+      </div>
+    </section>
+
+    <!-- Totais -->
+    <section class="bg-gray-50 p-4 rounded-xl mb-4 grid grid-cols-2">
+      <div>
+        <p>Subtotal: <span class="font-medium" id="subtotal">R$ 0,00</span></p>
+        <p class="text-green-600">Sinal Pago: <span id="sinalPago">R$ 0,00</span></p>
+      </div>
+      <div class="text-right">
+        <p class="text-pink-600 font-bold">Valor Restante: <span id="valorRestante">R$ 0,00</span></p>
+        <p class="font-bold">TOTAL: <span id="total">R$ 0,00</span></p>
+      </div>
+    </section>
+
+    <!-- Ações -->
+    <div class="flex justify-between no-print">
+      <button id="novaComandaBtn" class="btn-secondary">Nova Comanda</button>
+      <button id="imprimirBtn" class="btn-primary" onclick="window.print()">Imprimir</button>
+    </div>
+  </div>
+
+  <script src="js/script.js"></script>
+</body>
+</html>

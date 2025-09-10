@@ -1,0 +1,21 @@
+/* Inputs e caixas */
+.input-style {
+  @apply border border-gray-300 rounded-lg px-3 py-2 text-sm w-full focus:outline-none focus:ring-2 focus:ring-pink-400;
+}
+
+/* Botões */
+.btn-primary {
+  @apply bg-pink-500 text-white px-4 py-2 rounded-xl shadow-md hover:bg-pink-600 transition;
+}
+
+.btn-secondary {
+  @apply bg-gray-300 text-gray-800 px-4 py-2 rounded-xl shadow-md hover:bg-gray-400 transition;
+}
+
+/* Radios */
+.radio-style {
+  @apply flex items-center gap-2 text-sm text-gray-700 mb-1;
+}
+.radio-style input {
+  @apply form-radio text-pink-500;
+}
